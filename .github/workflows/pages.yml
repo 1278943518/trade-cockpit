@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      verify_sources:
+        description: '复核行情接口并重算一个历史交易日'
+        type: boolean
+        default: false
 permissions: {}
 concurrency:
   group: trade-cockpit-pages
@@ -20,6 +25,9 @@ jobs:
           persist-credentials: false
       - name: Verify market history and ETF data
         run: node jobs/check.cjs
+      - name: Verify public quote sources
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_sources
+        run: node jobs/verify.cjs
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
