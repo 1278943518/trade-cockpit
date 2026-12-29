@@ -5,19 +5,21 @@ const M=require('../site/market');
 const {series:h}=require('../site/market.json');
 const {date,etf}=require('../state/etfs.json');
 const S=require('./sources.cjs');
-const {day,minutes,wd}=M.bj();
+const {day,minutes}=M.bj();
 const i=h.d.findLastIndex(d=>d<day && h.quality[d]?.source==='sohu');
 async function test(){
+  if(process.argv.includes('--snapshot')){
+    const quoteDay=await S.tradingDate();
+    const q=await S.snapshot(quoteDay,quoteDay<day||minutes>=905);
+    console.log('Tencent',q.day,q.pool,'quotes verified without saving');
+    return;
+  }
   const cal=await S.calendar(M.due());
   assert(cal.includes(h.d[i]));
   console.log('Calendar confirmed through',cal.at(-1));
   const bars=await S.candles('sh510050',40);
   assert.equal(+bars.find(x=>x.day===date)?.close,etf.sh510050.prev);
   console.log('ETF close matched',date);
-  if(wd>0&&wd<6&&minutes>=571&&bars.at(-1).day===day){
-    const q=await S.snapshot(day,minutes>=905);
-    console.log('Tencent',q.day,q.pool,'quotes verified without saving');
-  }
   if(i>=0 && Date.parse(day)-Date.parse(h.d[i])<30*86400000){
     const [record]=await S.history([h.d[i]]);
     for(const k of ['up','dn','ua','da'])assert.equal(record[k],h[k][i],k+' mismatch');

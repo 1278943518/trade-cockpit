@@ -10,6 +10,10 @@ on:
     - cron: '23 0 * * 1-6'
   workflow_dispatch:
     inputs:
+      verify_snapshot:
+        description: '只读核验腾讯最新全样本快照'
+        type: boolean
+        default: false
       verify_sources:
         description: '复核行情接口并重算一个历史交易日'
         type: boolean
@@ -32,6 +36,9 @@ jobs:
           ref: main
       - name: Verify market history and ETF data
         run: node jobs/check.cjs
+      - name: Verify Tencent snapshot
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_snapshot
+        run: node jobs/verify.cjs --snapshot
       - name: Verify public quote sources
         if: github.event_name == 'workflow_dispatch' && inputs.verify_sources
         run: node jobs/verify.cjs

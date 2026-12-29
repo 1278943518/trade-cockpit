@@ -40,6 +40,14 @@ async function candles(code,n){
     return a;
   });
 }
+async function tradingDate(){
+  const raw=await retry(()=>get('https://qt.gtimg.cn/q=sh000001',qq));
+  const stamp=raw.split('~')[30];
+  assert(/^\d{14}$/.test(stamp),'Index quote date missing');
+  const indexDay=stamp.slice(0,4)+'-'+stamp.slice(4,6)+'-'+stamp.slice(6,8);
+  assert(M.validDay(indexDay)&&indexDay<=M.bj().day);
+  return indexDay;
+}
 async function calendar(through){
   const [left,right]=await Promise.allSettled([
     candles('sh000001',800).then(a=>a.map(x=>x.day)),
@@ -59,10 +67,7 @@ async function calendar(through){
   const last=calendars[0].at(-1);
   if(last<through){
     assert(Date.parse(through)-Date.parse(last)<15*86400000,'Calendar is stale');
-    const raw=await retry(()=>get('https://qt.gtimg.cn/q=sh000001',qq));
-    const stamp=raw.split('~')[30];
-    assert(/^\d{14}$/.test(stamp),'Index quote date missing');
-    const indexDay=stamp.slice(0,4)+'-'+stamp.slice(4,6)+'-'+stamp.slice(6,8);
+    const indexDay=await tradingDate();
     assert(indexDay===last||indexDay>through,'Index trading day is absent from history');
   }
   return calendars[0];
@@ -139,4 +144,4 @@ async function history(days){
   }
   return days.map((d,i)=>M.aggregate(d,'sohu',quotes[i]));
 }
-module.exports={calendar,snapshot,history,candles,direction};
+module.exports={tradingDate,calendar,snapshot,history,candles,direction};
