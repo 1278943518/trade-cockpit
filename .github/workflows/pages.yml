@@ -2,6 +2,12 @@ name: Publish dashboard
 on:
   push:
     branches: [main]
+  schedule:
+    # UTC. 北京时间周一至周五 15:17、16:47、20:23，周一至周六 08:23 补漏。
+    - cron: '17 7 * * 1-5'
+    - cron: '47 8 * * 1-5'
+    - cron: '23 12 * * 1-5'
+    - cron: '23 0 * * 1-6'
   workflow_dispatch:
     inputs:
       verify_sources:
@@ -15,19 +21,36 @@ concurrency:
 jobs:
   prepare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
-      contents: read
+      contents: write
+    outputs:
+      digest: ${{ steps.save.outputs.digest }}
     steps:
       - uses: actions/checkout@v6
         with:
           ref: main
-          persist-credentials: false
       - name: Verify market history and ETF data
         run: node jobs/check.cjs
       - name: Verify public quote sources
         if: github.event_name == 'workflow_dispatch' && inputs.verify_sources
         run: node jobs/verify.cjs
+      - name: Recover missing trading days and calculate NAV
+        if: github.event_name != 'push'
+        run: |
+          node jobs/update.cjs
+          node jobs/check.cjs
+      - name: Save verified data
+        id: save
+        run: |
+          git add -- site/market.json state/etfs.json
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m '更新核验后的沪深市场宽度和 ETF 净值'
+            git push origin HEAD:main
+          fi
+          echo "digest=$(sha256sum site/market.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
@@ -45,3 +68,17 @@ jobs:
       - name: Publish validated pages
         id: publish
         uses: actions/deploy-pages@v4
+      - name: Check public URL
+        env:
+          PAGE: ${{ steps.publish.outputs.page_url }}
+          DIGEST: ${{ needs.prepare.outputs.digest }}
+        run: |
+          curl --retry 4 -fsSL "$PAGE" -o index.html
+          grep -q '交易驾驶舱' index.html
+          for i in 1 2 3 4 5; do
+            curl --retry 3 -fsSL "${PAGE}market.json?v=${GITHUB_RUN_ID}-$i" -o market.json
+            if echo "$DIGEST  market.json" | sha256sum -c -; then break; fi
+            sleep 5
+          done
+          echo "$DIGEST  market.json" | sha256sum -c -
+          node -e "const p=require('./market.json'); console.log('Public close',p.series.d.at(-1),'ETF',p.nav.calAdd.at(-1))"

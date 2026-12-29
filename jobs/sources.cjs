@@ -56,6 +56,15 @@ async function calendar(through){
     const common=calendars.map(a=>a.filter(d=>d>=calendars[0][0] && d>=calendars[1][0]));
     assert.deepEqual(common[0],common[1],'Index calendar mismatch');
   } else assert.equal(calendars[0].at(-1),through,'Need two sources to confirm a weekday closure');
+  const last=calendars[0].at(-1);
+  if(last<through){
+    assert(Date.parse(through)-Date.parse(last)<15*86400000,'Calendar is stale');
+    const raw=await retry(()=>get('https://qt.gtimg.cn/q=sh000001',qq));
+    const stamp=raw.split('~')[30];
+    assert(/^\d{14}$/.test(stamp),'Index quote date missing');
+    const indexDay=stamp.slice(0,4)+'-'+stamp.slice(4,6)+'-'+stamp.slice(6,8);
+    assert(indexDay===last||indexDay>through,'Index trading day is absent from history');
+  }
   return calendars[0];
 }
 async function snapshot(day,final){

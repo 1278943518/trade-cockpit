@@ -18,7 +18,7 @@
         pack.through>Market.bj().day || !pack.nav?.ok)throw Error('收盘数据未通过校验');
       const current=pack.through>=Market.due();
       const reason=current?'':'最近已核验至 '+last.day+'。等待收盘行情核验及自动发布。';
-      Object.assign(state,{ok:true,series:pack.series,nav:pack.nav,chart,last:current?last:null,
+      Object.assign(state,{ok:true,series:pack.series,through:pack.through,nav:pack.nav,chart,last:current?last:null,
          gap:{n:0,missing:[],checked:current,reason},date:last.day});
     } finally {clearTimeout(guard)}
   }
@@ -71,7 +71,7 @@
       }
     }
     const quotes=(await Promise.all(parts.map(request))).flat();
-    if(!lastAsRes() || saved.day!==state.last.day || day!==Market.bj().day || Market.due()>saved.day && state.gap?.checked!==true)
+    if(!lastAsRes() || saved.day!==state.last.day || day!==Market.bj().day || !['am','pm','lunch'].includes(phase()) || Market.due()>state.through)
       throw Error('交易日已切换，等待刷新');
     const latest=Math.max(...quotes.filter(q=>q[0]!==null).map(q=>q[2]));
     if(latest<(phase()==='lunch'?690:minutes)-5)throw Error('盘中报价已过期');

@@ -8,14 +8,18 @@ const {series:h,through,nav}=pack;
 const {chart,last}=Market.calculate(h);
 assert(Market.validDay(through) && through>=last.day && through<=Market.bj().day);
 assert(last.quality && last.quality.estimated===false);
+for(const day of h.d.filter(d=>d>='2026-11-26'))assert.equal(h.quality[day]?.estimated,false,day);
 assert.equal(nav.calAdd.at(-1),etfs.date);
+assert(etfs.date<=last.day);
 assert.equal(Object.keys(nav.etf).length,41);
 assert.equal(Object.keys(etfs.etf).length,41);
 assert.equal(nav.base,'2026-12-02');
 assert.deepEqual(nav.calAdd,h.d.filter(d=>d>nav.base&&d<=etfs.date));
 for(const [code,row] of Object.entries(nav.etf)){
   const state=etfs.etf[code];
+  assert(state && Number.isFinite(state.prev) && state.prev>0 && [0,1].includes(state.held));
   for(const k of ['nav','hold']){
+    assert(Object.values(state[k]).every(Number.isFinite));
     assert.equal(row[k+'Add'].length,nav.calAdd.length);
     assert.equal(state[k].last,row[k+'Add'].at(-1));
     assert(row[k+'Add'].every(x=>Number.isSafeInteger(x)&&x>0));
