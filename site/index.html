@@ -1203,6 +1203,7 @@ function histCard(){
       + ' onclick="histPick(\'' + k + '\')">' + HK[k].lab + '</button>';
   });
   s += '</span></div>'
+    + '<div id="histThrough" style="font-size:12px;color:var(--muted)">截至 ' + H.d.at(-1) + '</div>'
     + '<div class="histwrap"><canvas class="histcv" id="hcv"></canvas>'
     + '<div class="histtip" id="htip"></div></div></div>';
   return s;
@@ -1230,6 +1231,7 @@ function histDraw(){
   var cv = $('hcv');
   if(!cv || !window.P10HIST) return;
   var H = window.P10HIST, d = H.d, p = H.p;
+  if($('histThrough')) $('histThrough').textContent = '截至 ' + d.at(-1);
   var dpr = window.devicePixelRatio || 1;
   var w = cv.parentNode.clientWidth || 320;
   var h = w < 520 ? 152 : 172;
@@ -2091,19 +2093,16 @@ function mergeNav(){
     })
     .catch(function(){  });
 }
-function mergeP10(){
-  var H = window.P10HIST;
-  if(!H || !window.fetch || !signalReady()) return;
-  Promise.resolve(SRV.state.chart)
-    .then(function(t){
-      if(!t || !t.ok || !signalReady() || t.last !== TDAY.date) return;
-      var offset = 258, first = t.d[offset];
-      if(!first) return;
-      var keep = H.d.filter(function(d){return d < first;}).length;
-      H.d = H.d.slice(0,keep).concat(t.d.slice(offset));
-      H.p = H.p.slice(0,keep).concat(t.p.slice(offset));
-      if($('hcv')) histDraw();
-    }).catch(function(){});
+function mergeP10(chart){
+  var history = window.P10HIST;
+  if(!history || !chart || !chart.ok || history.d.at(-1) === chart.last) return;
+  var offset = 258;
+  var first = chart.d[offset];
+  if(!first) return;
+  var keep = history.d.filter(function(day){ return day < first; }).length;
+  history.d = history.d.slice(0,keep).concat(chart.d.slice(offset));
+  history.p = history.p.slice(0,keep).concat(chart.p.slice(offset));
+  if($('hcv')) histDraw();
 }
 (function bootServer(){
   if(!window.SRV) return;
@@ -2119,6 +2118,8 @@ function mergeP10(){
         lvRepaintLayer1();
       }else{
         if(window.LIVE && LIVE.resetHistory) LIVE.resetHistory();
+        // 历史分位显示至最近已核验日，当天信号另行核验。
+        mergeP10(SRV.state.chart);
         var r=SRV.lastAsRes();
         checkGaps(true);
         if(r && r.closed){
@@ -2133,10 +2134,10 @@ function mergeP10(){
       var key = signalReady() ? [TDAY.date,TDAY.p10,TDAY.state].join('|') : '';
       if(!key && prior){ LV.res=null; LV.err=''; if(ROUTE.v === 'doc') render(); }
       if(key && key !== prior){
-        mergeP10(); mergeNav();
+        mergeNav();
         if(ROUTE.v === 'doc') render();
         if(window.LIVE && !LIVE.isQuiet() && ROUTE.v === 'today' && LIVE.isAuto() && (!LV.res || LV.res.closed)) lvGo();
-      } else if(SRV.state.ok && CAL[CAL.length-1] < SRV.state.date) mergeNav();
+      } else if(SRV.state.ok && CAL[CAL.length-1] < SRV.state.nav.calAdd.at(-1)) mergeNav();
       if(ROUTE.v === 'today' && window.LIVE){
         if((!key || LIVE.isQuiet()) && LIVE.isAuto()){LIVE.autoStop();LV.auto=false;}
         if(key && !LIVE.isAuto()) lvAuto();
