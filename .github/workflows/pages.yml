@@ -58,7 +58,7 @@ jobs:
             git push origin HEAD:main
           fi
           echo "digest=$(sha256sum site/market.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
   deploy:
@@ -74,7 +74,7 @@ jobs:
     steps:
       - name: Publish validated pages
         id: publish
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
       - name: Check public URL
         env:
           PAGE: ${{ steps.publish.outputs.page_url }}
